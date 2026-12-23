@@ -1,0 +1,9 @@
+.superpowers/
+__pycache__/
+/code/dataset_*/
+/code/experiments/
+/code/results/
+/code/validation/
+/code/tmp_predict/
+*.zip
+*.tar.gz
