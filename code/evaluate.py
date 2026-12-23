@@ -247,6 +247,7 @@ def main():
     parser.add_argument('--workers', type=int, default=0,
                         help='并行进程数 (0=自动检测 CPU 核数)')
     parser.add_argument('--verbose', action='store_true')
+    parser.add_argument('--manifest', help='按清单逐键检查并仅评测指定样本')
     args = parser.parse_args()
 
     use_p2s = bool(args.mesh_dir)
@@ -259,7 +260,29 @@ def main():
     pred_samples = find_samples(args.pred_dir, args.pred_filename)
     gt_samples = find_samples(args.gt_dir, args.gt_filename)
     noisy_samples = find_samples(args.noisy_dir, args.noisy_filename)
-    mesh_samples = find_meshes(args.mesh_dir, args.mesh_data_name) if use_p2s else {}
+    mesh_samples = {}
+    if args.manifest:
+        with open(args.manifest, encoding='utf-8') as manifest:
+            keys = [os.path.normpath(line.strip()) for line in manifest if line.strip()]
+        if not keys or len(keys) != len(set(keys)):
+            parser.error('清单为空或含重复键')
+        if use_p2s:
+            if not HAS_PCU:
+                parser.error('精确 P2S 需要 point-cloud-utils')
+            for key in keys:
+                path = os.path.join(args.mesh_dir, key, args.mesh_data_name)
+                if os.path.isfile(path):
+                    mesh_samples[key] = path
+        sources = {'预测': pred_samples, 'GT': gt_samples, '输入': noisy_samples}
+        if use_p2s:
+            sources['网格'] = mesh_samples
+        for name, samples in sources.items():
+            missing = sorted(set(keys) - samples.keys())
+            if missing:
+                parser.error(f'{name}缺少样本 {missing}')
+        gt_samples = {key: gt_samples[key] for key in keys}
+    elif use_p2s:
+        mesh_samples = find_meshes(args.mesh_dir, args.mesh_data_name)
 
     print(f"加速后端: CD=scipy.cKDTree, P2S={'pcu (BVH)' if HAS_PCU else 'cKDTree (vertex approx)'}, workers={n_workers}")
 
@@ -299,6 +322,12 @@ def main():
     p2s_noisys = []
 
     for key, cd_pred, cd_noisy, cd_s, p2s_pred, p2s_noisy, p2s_s in results:
+        if args.manifest:
+            metrics = [cd_pred, cd_noisy, cd_s]
+            if use_p2s:
+                metrics.extend([p2s_pred, p2s_noisy, p2s_s])
+            if any(value is None or not np.isfinite(value) for value in metrics):
+                parser.error(f'{key} 存在无效评测结果')
         cd_scores.append(cd_s)
         cd_preds.append(cd_pred)
         cd_noisys.append(cd_noisy)

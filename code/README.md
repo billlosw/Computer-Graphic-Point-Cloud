@@ -89,3 +89,18 @@ python run.py --task configs/task/debug.yaml --seed 123
 ```
 
 `debug` 从训练清单抽取两个 OBJ，batch 为 1，主进程加载并执行 VM 采样。三个清单的末行均无换行符。按有效路径计数，训练、验证和测试各有 15,733、100 和 200 条，均无重复、缺失或跨划分重叠。测试集每例 50,000 点，以包围盒中心计算的半径为 0.9944 至 1.0792，推理直接使用输入坐标。
+
+### 固定验证集与两例推理
+
+从 `code/` 执行。`prepare_validation.py` 读取 `datalist/validate.txt` 的 100 个网格，每个网格按面面积采样 50,000 点。`validation/geometry/` 保存同序面法向、有效掩码、中心和半径。`gaussian` 和 `laplace` 各自复用同一份标准化噪声，目录名表示单位球下每坐标的标准差。`clean.npy` 和 `noisy.npy` 均采用原网格坐标。`full.txt` 包含全部模型，`quick.txt` 每类 5 个，`smoke.txt` 每类 1 个。
+
+`predict_validation.yaml` 默认读取本机两例训练生成的 `experiments/p1/checkpoint_0.pkl`。可将 `load_ckpt` 改为已有 VM 权重，并为每次运行指定独立的 `writer.save_dir`。空变换直接读取 NPY，冒烟任务仅检查原坐标下的读写和推理。评测时 `--manifest` 指定样本范围，缺少任一文件或指标无效时退出。
+
+```bash
+python prepare_validation.py --seed 123
+python run.py --task configs/task/predict_validation.yaml --seed 123
+base=validation/gaussian/0.010
+python evaluate.py --manifest validation/smoke.txt \
+  --pred_dir experiments/p1/validation/$base --gt_dir "$base" \
+  --noisy_dir "$base" --mesh_dir ./dataset_train --workers 2
+```

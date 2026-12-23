@@ -39,10 +39,10 @@
 
 涉及 `src/data/{utils,datapath,augment}.py`、`src/system/vm.py`、`configs/task/predict_vm.yaml`、`configs/transform/predict.yaml`、`evaluate.py`。新增 `prepare_validation.py`、`configs/data/validation.yaml` 和 `configs/task/predict_validation.yaml`。复用 `sample_vertex_groups` 和 `evaluate_single`。
 
-- [ ] 从训练清单选两个 OBJ，以 batch 1、单轮跑通原 VM，保存独立的冒烟测试权重。用一个真实测试 NPY 追踪 `NpyLazyAsset.load → transform → process_fn → predict_step → VMWriter`。原预测任务引用 `vm` 变换，确认采样器收到缺少网格的输入后，改接已有空推理变换 `predict`。用同一权重检查 NPY 无二次采样、无额外加噪。
-- [ ] 定义 `prepare_validation.py --seed 123`。按类别和模型标识稳定排序后固定抽样，每类选 5 个快验模型。每个模型固定采样 50,000 个干净点并保存法向、掩码、中心和半径。噪声在单位球生成，再还原至原网格坐标。每种分布复用标准化随机样本生成三档噪声。保存 `validation/<分布>/<标准差>/shapenet/<synset>/<model>/{clean,noisy}.npy` 和独立清单。
-- [ ] 用 `python run.py --task configs/task/predict_validation.yaml --seed 123` 跑两例。配置 `load_ckpt` 指向小样本权重，writer 使用相对输入路径和 `save_name: denoised`。按实际落盘位置确定 `pred_dir`。检查 `float32 (N,3)`、有限值、输入顺序和坐标范围。
-- [ ] 分别用 GT 和原噪声作预测，传入 `evaluate.py` 的 `--pred_dir`、`--gt_dir`、`--noisy_dir`、`--mesh_dir ./dataset_train`。GT 对自身 CD 应接近零，含噪输入对自身改善得分应为零。故意漏掉一个临时预测，确认评测前检查能指出缺失键。保留原评分公式。
+- [x] 从训练清单选两个 OBJ，以 batch 1、单轮跑通原 VM，保存独立的冒烟测试权重。用一个真实测试 NPY 追踪 `NpyLazyAsset.load → transform → process_fn → predict_step → VMWriter`。原预测任务引用 `vm` 变换，确认采样器收到缺少网格的输入后，改接已有空推理变换 `predict`。用同一权重检查 NPY 无二次采样、无额外加噪。
+- [x] 定义 `prepare_validation.py --seed 123`。按类别和模型标识稳定排序后固定抽样，每类选 5 个快验模型。每个模型固定采样 50,000 个干净点并保存法向、掩码、中心和半径。噪声在单位球生成，再还原至原网格坐标。每种分布复用标准化随机样本生成三档噪声。保存 `validation/<分布>/<标准差>/shapenet/<synset>/<model>/{clean,noisy}.npy` 和独立清单。
+- [x] 用 `python run.py --task configs/task/predict_validation.yaml --seed 123` 跑两例。配置 `load_ckpt` 指向小样本权重，writer 使用相对输入路径和 `save_name: denoised`。按实际落盘位置确定 `pred_dir`。检查 `float32 (N,3)`、有限值、输入顺序和坐标范围。
+- [x] 分别用 GT 和原噪声作预测，传入 `evaluate.py` 的 `--pred_dir`、`--gt_dir`、`--noisy_dir`、`--mesh_dir ./dataset_train`。GT 对自身 CD 应接近零，含噪输入对自身改善得分应为零。故意漏掉一个临时预测，确认评测前检查能指出缺失键。保留原评分公式。
 
 ## 任务 3 · P0/P1 测吞吐量并训练 E0
 

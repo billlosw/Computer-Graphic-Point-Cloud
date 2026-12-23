@@ -4,7 +4,7 @@ load_ckpt: experiments/vm/checkpoint_99.pkl
 
 components:
   data: predict
-  transform: vm
+  transform: predict
   system: vm
   model: vm
 
