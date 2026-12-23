@@ -2,5 +2,5 @@ mode: debug
 debug: True
 
 components:
-  data: train
+  data: debug
   transform: vm

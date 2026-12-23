@@ -64,3 +64,28 @@ python evaluate.py \
     --mesh_dir ./dataset_train \
     --workers 8
 ```
+
+### WSL2 上的 RTX 5050 Laptop
+
+本机发行版注册名为 Ubuntu-22.04，系统实际为 Ubuntu 24.04.3，使用 GCC 13.3、Python 3.9.25、Jittor 1.3.11.0 和 CUDA 12.8。从 `code/` 运行。新建环境时执行以下命令。
+
+```bash
+conda create -n computer_graphic python=3.9 pip -y
+conda activate computer_graphic
+python -m pip install -r requirements.txt 'numpy<2' jittor==1.3.11.0
+conda install -c nvidia cuda-nvcc=12.8 cuda-cudart-dev=12.8 libcublas-dev=12.8 libcurand-dev=10.3.9 libnpp-dev=12.3 -y
+ln -s lib "$CONDA_PREFIX/lib64"
+```
+
+每次启动 shell 后执行以下命令。`conv_opt=1` 只加载 cuBLAS 和 cuRAND。Jittor 这一版本默认将编译目标限制到 sm_90，因此给 NVCC 追加 sm_120，并单独缓存编译结果。
+
+```bash
+conda activate computer_graphic
+export CPATH=$CONDA_PREFIX/targets/x86_64-linux/include
+export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:/usr/lib/wsl/lib
+export nvcc_path=$CONDA_PREFIX/bin/nvcc conv_opt=1 cache_name=hw2_sm120
+export NVCC_APPEND_FLAGS=-gencode=arch=compute_120,code=sm_120
+python run.py --task configs/task/debug.yaml --seed 123
+```
+
+`debug` 从训练清单抽取两个 OBJ，batch 为 1，主进程加载并执行 VM 采样。三个清单的末行均无换行符。按有效路径计数，训练、验证和测试各有 15,733、100 和 200 条，均无重复、缺失或跨划分重叠。测试集每例 50,000 点，以包围盒中心计算的半径为 0.9944 至 1.0792，推理直接使用输入坐标。

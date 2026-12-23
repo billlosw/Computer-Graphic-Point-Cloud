@@ -1,12 +1,12 @@
 # 点云降噪实施计划
 
-**执行方式**　用户审阅后，在当前会话用 `superpowers:executing-plans` 逐项实施。每步验证通过后勾选 `[x]`，每个任务结束核对设计、计划和实际改动。提交 Git 需另获明确授权。
+**执行方式**　用户审阅后，在当前会话用 `superpowers:executing-plans` 逐项实施。每步验证通过后勾选 `[x]`，每个任务结束核对设计、计划和实际改动。每完成一个任务提交一次 Git。
 
 **目标**　在本机 8 GB 显存内跑通课程 baseline、几何损失、CVM 和 DM，用配对消融量化精度、时间和显存变化。
 
 **架构**　复用 `run.py` 和 YAML 组装数据、模型和系统。数据层提供同序点对与可选法向，模型层计算速度、距离和积分，系统层管理训练和输出，`evaluate.py` 统一评分。
 
-**技术栈**　WSL2 Ubuntu 22.04、Python、Jittor CUDA、NumPy、SciPy、Trimesh、OmegaConf、point-cloud-utils。
+**技术栈**　WSL2 Ubuntu 24.04.3、Python、Jittor CUDA、NumPy、SciPy、Trimesh、OmegaConf、point-cloud-utils。
 
 **设计依据**　[设计与实验口径](../spec/point-cloud-denoising-design.md)规定数学定义、E0–E9 对照和筛选规则。以下路径均相对 `code/`。
 
@@ -31,9 +31,9 @@
 
 涉及 `README.md`、`requirements.txt`、`datalist/*.txt`、`configs/task/debug.yaml`。产物为 `experiments/<run_id>/` 下的环境记录和样本清单。
 
-- [ ] 在 WSL2 记录 `nvidia-smi`、`nvcc --version`、`gcc --version`、Python、可用内存和磁盘。优先按 starter 的 Python 3.9 配置独立环境，核实编译器能为本机计算能力 12.0 生成代码。用 Jittor 实际编译并执行 CUDA 前向、反传、KNN 和 scatter，记录通过的版本组合。
-- [ ] 检查 `requirements.txt` 与运行时导入，核对 `tqdm`、`point-cloud-utils`。跑 `python run.py --task configs/task/debug.yaml --seed 123` 的小样本配置，确认 OBJ 加载与采样在 WSL2 正常。
-- [ ] 逐键检查三个清单和对应 OBJ、NPY，核实 15,733 / 100 / 200 条、重复项、文件缺失、交集、类别分布和点数。保存结果，调查与课件的差异。记录测试输入包围盒和半径，确定统一的推理坐标设置。
+- [x] 在 WSL2 记录 `nvidia-smi`、`nvcc --version`、`gcc --version`、Python、可用内存和磁盘。优先按 starter 的 Python 3.9 配置独立环境，核实编译器能为本机计算能力 12.0 生成代码。用 Jittor 实际编译并执行 CUDA 前向、反传、KNN 和 scatter，记录通过的版本组合。
+- [x] 检查 `requirements.txt` 与运行时导入，核对 `tqdm`、`point-cloud-utils`。跑 `python run.py --task configs/task/debug.yaml --seed 123` 的小样本配置，确认 OBJ 加载与采样在 WSL2 正常。
+- [x] 逐键检查三个清单和对应 OBJ、NPY，核实 15,733 / 100 / 200 条、重复项、文件缺失、交集、类别分布和点数。保存结果，调查与课件的差异。记录测试输入包围盒和半径，确定统一的推理坐标设置。
 
 ## 任务 2 · P1 建立固定验证集并打通推理
 
