@@ -1,3 +1,4 @@
+from .geometry import geometry_loss
 from .solver import integrate
 from .patch import patch_based_denoise
 from typing import Dict, List
@@ -42,7 +43,7 @@ class VelocityModule(ModelSpec):
             hidden_size=cfg['decoder_hidden_dim'],
         )
     
-    def get_supervised_loss(self, pc_noisy, pc_mix, pc_clean):
+    def get_supervised_loss(self, pc_noisy, pc_mix, pc_clean, normal=None, normal_valid=None):
         """
         pcl_noisy: (B, N, 3)
         pcl_clean: (B, N, 3)
@@ -69,9 +70,18 @@ class VelocityModule(ModelSpec):
             c=feat.reshape(-1, F_dim)
         ).reshape(B, len(pnt_idx), d) # type: ignore
         
-        loss = (((pred_dir - grad_dir_t_target) ** 2.0) / self.dsm_sigma).sum(dim=-1).mean()
-        
-        return loss
+        error = pred_dir - grad_dir_t_target
+        if 'normal_ratio' not in self.model_config:
+            return ((error ** 2.0) / self.dsm_sigma).sum(dim=-1).mean()
+        if normal is None or normal_valid is None:
+            raise ValueError('Geometry loss needs aligned normals and validity masks')
+        loss = geometry_loss(
+            error, normal.reshape(B, N_noisy, 3)[:, pnt_idx, :],
+            normal_valid.reshape(B, N_noisy, 1)[:, pnt_idx, :],
+            self.model_config['normal_ratio'], pred_dir,
+            self.model_config.get('motion_ratio', 0),
+        )
+        return loss / self.dsm_sigma
 
     def velocity(self, points):
         features = self.encoder(points)
@@ -92,6 +102,8 @@ class VelocityModule(ModelSpec):
             pc_noisy=pc_noisy,
             pc_mix=pc_mix,
             pc_clean=pc_clean,
+            normal=batch.get('normal'),
+            normal_valid=batch.get('normal_valid'),
         )
         return {"loss": loss}
     

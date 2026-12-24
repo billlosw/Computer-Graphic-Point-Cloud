@@ -61,6 +61,7 @@ class VMSystem(DummySystem):
     
     def quick_validate(self, epoch):
         from evaluate import HAS_PCU, evaluate_single
+        from ..model.geometry import paired_errors
 
         if not HAS_PCU:
             raise RuntimeError('Quick validation requires point-cloud-utils')
@@ -75,6 +76,7 @@ class VMSystem(DummySystem):
             self.writer.save_dir = base
 
         rows = []
+        geometry = {}
         for data in self.dataset_module.predict_datapath.values():
             for key in data.filepaths:
                 source = Path(data.input_dataset_dir) / key
@@ -85,12 +87,20 @@ class VMSystem(DummySystem):
                 if any(v is None or not np.isfinite(v) for v in row[1:]):
                     raise ValueError(f'Invalid validation metrics for {key}')
                 rows.append(row)
+                meta = Path('validation/geometry') / key / 'geometry.npz'
+                if meta.exists():
+                    with np.load(meta) as data:
+                        geometry[str(key)] = paired_errors(
+                            np.load(prediction), np.load(source / 'clean.npy'),
+                            np.load(source / 'noisy.npy'), data['normal'],
+                            data['normal_valid'], data['radius'],
+                        )
         if not rows or len({r[0] for r in rows}) != len(rows):
             raise ValueError('Empty validation set or duplicate keys')
         score = float(np.mean([(r[3] + r[6]) / 2 for r in rows]))
         metrics = {'epoch': epoch + 1, 'updates': self.updates, 'score': score,
                    'columns': ['key', 'cd', 'cd_noisy', 'cd_score', 'p2s', 'p2s_noisy', 'p2s_score'],
-                   'samples': rows}
+                   'samples': rows, 'geometry': geometry}
         (folder / 'metrics.json').write_text(json.dumps(metrics, indent=2, default=float))
         print(f'quick epoch={epoch + 1} score={score:.4f}', flush=True)
         return score

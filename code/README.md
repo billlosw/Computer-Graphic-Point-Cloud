@@ -126,3 +126,7 @@ python run.py --task configs/task/train_vm_local.yaml --seed 123
 在 `code/` 执行 `python run.py --task configs/task/train_e1_b.yaml --seed 123`。替换为 `train_e1_c.yaml` 或 `train_e2.yaml` 运行等方差 Laplace 或同步增强对照。每组 2 轮，每轮 625 次更新后快验。实际筛选时将三份任务的 `load_ckpt` 都指向同一份自建随机初始权重，分别输出到 `experiments/e1_b`、`experiments/e1_c`、`experiments/e2`。
 
 `normal_angle` 以度为单位，超过阈值的顶点法向无效。`shared_time` 让整块共用插值时刻。`distribution` 选择 Gaussian 或 Laplace，两者使用实际标准差 0.020。`sync_samples` 同步变换点对和法向。B/C 共享随机数流，含噪邻域随噪声变化。
+
+### 几何加权 VM
+
+`python run.py --task configs/task/train_vm_geo.yaml --seed 123` 在 B 的数据上测试 `normal_ratio: 2`。该值为法向与切向误差权重比，`motion_ratio` 为切向速度正则与切向误差权重比。设为 1 和 0 可复现普通 MSE。快验 `metrics.json` 中 `geometry` 使用固定点序和干净点云的单位球尺度，分别记录法向误差平方均值、切向误差平方均值、切向位移平方均值与有效法向比例。

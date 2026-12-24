@@ -82,9 +82,9 @@ E0 追加训练至第 40 轮早停。第 30 轮快验 30.5296，固定 `experime
 
 新增 `src/model/geometry.py`，接入 `src/model/vm.py` 的 `get_supervised_loss` 和 `configs/model/vm_geo.yaml`、`configs/task/train_vm_geo.yaml`。沿用系统的 `loss` 键，诊断值单独记录。
 
-- [ ] 定义 `geometry_loss(error, normal, valid, ratio, motion=None, motion_ratio=0) → jt.Var`。用 $n=(0,0,1)$、$e=(3,4,2)$ 验证法向项 4、切向项 25、普通 MSE 29。检查法向翻转、无效值回退、$r=1$ 时的数值和梯度。运动项使用预测速度。
-- [ ] 同步抽取 128 个监督点及法向。仅 VM 速度损失应用一次 `dsm_sigma` 缩放。用同一组权重和样本验证 A 与普通 MSE 分支的一致性。
-- [ ] 在固定验证结果上计算 $E_n,E_t,M_t$ 和有效点比例。GT 预测的前两项应接近零，原输入预测的运动项应为零。检查配对顺序及单位球尺度。
+- [x] 定义 `geometry_loss(error, normal, valid, ratio, motion=None, motion_ratio=0) → jt.Var`。用 $n=(0,0,1)$、$e=(3,4,2)$ 验证法向项 4、切向项 25、普通 MSE 29。检查法向翻转、无效值回退、$r=1$ 时的数值和梯度。运动项使用预测速度。
+- [x] 同步抽取 128 个监督点及法向。仅 VM 速度损失应用一次 `dsm_sigma` 缩放。用同一组权重和样本验证 A 与普通 MSE 分支的一致性。
+- [x] 在固定验证结果上计算 $E_n,E_t,M_t$ 和有效点比例。GT 预测的前两项应接近零，原输入预测的运动项应为零。检查配对顺序及单位球尺度。
 - [ ] 按设计筛选 E3 的 $r=1,2,4$ 和 E4 的正则比 0、0.25。只有完全相同的条件才能复用已有结果。若普通 MSE 领先，仍保留表现最好的非平凡几何组做 E5，报告实测差异。
 - [ ] E5 普通 MSE 与几何组各训练至 约 6,250 次有效更新。相同轮次快验，保存配对分差、各类退化案例和选定权重。记录 E6 使用的唯一父权重。
 
