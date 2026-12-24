@@ -96,6 +96,8 @@ E0 追加训练至第 40 轮早停。第 30 轮快验 30.5296，固定 `experime
 - [ ] 通过 `integrate` 分段执行两步 Euler。记录每次入口速度损失和交接误差，按设计第 3 节组合。用同一个 VM 重复调用构造参数共享对照，保持 NFE、样本、父权重和更新次数一致。
 - [ ] 从 micro-batch 1 测完整反传，目标 4。两组各先跑 1,250 次，按快验规则同步追加。记录每组总 GPU 时间、均值、分类分差及最佳权重。
 
+接口预检以 E0 第 30 轮为临时输入，两段各 28 组参数更新，micro-batch 1 和 4 均完成反传。正式 E6 仍依赖 E5 选型。
+
 ## 任务 8 · P6 剩余距离估计 E7
 
 新增 `src/model/dm.py`、`configs/model/dm.yaml`、`configs/task/train_dm.yaml` 和 `configs/task/predict_cvm_dm.yaml`。在 `src/model/parse.py` 注册组合模型，复用 `feature.py` 的特征提取和 `solver.py`。

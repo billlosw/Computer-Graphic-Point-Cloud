@@ -1,8 +1,10 @@
+from .cvm import CoupledVelocityModule
 from .spec import ModelSpec
 from .vm import VelocityModule
 
 def get_model(model_config, **kwargs) -> ModelSpec:
     MAP = {
+        'CoupledVelocityModule': CoupledVelocityModule,
         'VelocityModule': VelocityModule,
     }
     __target__ = model_config['__target__']

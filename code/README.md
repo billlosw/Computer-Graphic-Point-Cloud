@@ -130,3 +130,7 @@ python run.py --task configs/task/train_vm_local.yaml --seed 123
 ### 几何加权 VM
 
 `python run.py --task configs/task/train_vm_geo.yaml --seed 123` 在 B 的数据上测试 `normal_ratio: 2`。该值为法向与切向误差权重比，`motion_ratio` 为切向速度正则与切向误差权重比。设为 1 和 0 可复现普通 MSE。快验 `metrics.json` 中 `geometry` 使用固定点序和干净点云的单位球尺度，分别记录法向误差平方均值、切向误差平方均值、切向位移平方均值与有效法向比例。
+
+### 双段速度场
+
+选择 E5 的权重后，在 `configs/model/cvm.yaml` 设定 `vm_checkpoint`、选中的 `normal_ratio`、`motion_ratio`，在 `configs/task/train_cvm.yaml` 选择相应的 transform。执行 `python run.py --task configs/task/train_cvm.yaml --seed 123`。`shared: false` 从同一权重加载两套独立网络，设为 true 复用第一套参数。`handoff_weight` 为中点误差权重，默认 10。`log_components` 将每批四个入口的速度损失和交接误差写入日志。每批 4 块，累积 4 批更新一次。对照实验需分别设置权重和快验输出目录。
