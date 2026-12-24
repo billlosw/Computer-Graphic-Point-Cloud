@@ -1,7 +1,7 @@
 mode: predict
 normalize_prediction: true
 debug: False
-load_ckpt: experiments/p1/checkpoint_0.pkl
+load_ckpt: experiments/e0_converge/checkpoint_29.pkl
 
 components:
   data: validation
@@ -11,5 +11,5 @@ components:
 
 writer:
   __target__: vm
-  save_dir: experiments/p3/normalized
+  save_dir: experiments/e0_replay
   save_name: denoised
