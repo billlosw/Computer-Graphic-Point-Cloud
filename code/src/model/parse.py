@@ -1,3 +1,4 @@
+from .dm import DistanceCoupledModule
 from .cvm import CoupledVelocityModule
 from .spec import ModelSpec
 from .vm import VelocityModule
@@ -5,6 +6,7 @@ from .vm import VelocityModule
 def get_model(model_config, **kwargs) -> ModelSpec:
     MAP = {
         'CoupledVelocityModule': CoupledVelocityModule,
+        'DistanceCoupledModule': DistanceCoupledModule,
         'VelocityModule': VelocityModule,
     }
     __target__ = model_config['__target__']

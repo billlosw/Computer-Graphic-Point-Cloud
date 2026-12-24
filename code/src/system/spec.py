@@ -29,7 +29,8 @@ def get_optimizer(optimizer_config, model):
     if __target__ not in MAPPING:
         raise ValueError(f"unsupported optimizer: {__target__}")
     OptimizerClass = MAPPING[__target__]
-    optimizer = OptimizerClass(model.parameters(), **optimizer_config)
+    parameters = getattr(model, 'optimizer_parameters', model.parameters)()
+    optimizer = OptimizerClass(parameters, **optimizer_config)
     return optimizer
 
 class DummyWriter():

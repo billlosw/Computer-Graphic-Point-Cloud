@@ -1,0 +1,15 @@
+mode: predict
+normalize_prediction: true
+debug: False
+load_ckpt: experiments/dm/best.pkl
+
+components:
+  data: validation
+  transform: predict
+  system: vm
+  model: cvm_dm_predict
+
+writer:
+  __target__: vm
+  save_dir: experiments/cvm_dm_replay
+  save_name: denoised

@@ -1,0 +1,16 @@
+__target__: DistanceCoupledModule
+frame_knn: 16
+num_train_points: 128
+feat_embedding_dim: 256
+decoder_hidden_dim: 64
+dsm_sigma: 0.01
+solver: euler
+step_weights: null
+patch_batch_size: null
+normal_ratio: 2
+motion_ratio: 0.0
+shared: false
+handoff_weight: 10
+cvm_checkpoint: experiments/cvm/best.pkl
+endpoint_ratio: 1
+endpoint_weight: 200

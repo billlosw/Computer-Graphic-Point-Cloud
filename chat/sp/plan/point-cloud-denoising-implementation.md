@@ -102,9 +102,11 @@ E0 追加训练至第 40 轮早停。第 30 轮快验 30.5296，固定 `experime
 
 新增 `src/model/dm.py`、`configs/model/dm.yaml`、`configs/task/train_dm.yaml` 和 `configs/task/predict_cvm_dm.yaml`。在 `src/model/parse.py` 注册组合模型，复用 `feature.py` 的特征提取和 `solver.py`。
 
-- [ ] 定义 `DistanceModule.execute(points) → jt.Var[B,1,1]`。检查 `FeatureExtraction` 的尺度处理，输入保留单位球尺度。池化后回归一个比例。构造不同 $t$ 的 batch，逐块验证目标 $1-t$，检查广播和调用次数。
-- [ ] 冻结 E6 参数及运行统计，优化器仅接收 DM 参数。只打开终点损失，使用非零常速度和偏离目标的比例，验证 DM 梯度有限且非零。更新后比较 CVM 权重及统计量。
+- [x] 定义 `DistanceModule.execute(points) → jt.Var[B,1,1]`。检查 `FeatureExtraction` 的尺度处理，输入保留单位球尺度。池化后回归一个比例。构造不同 $t$ 的 batch，逐块验证目标 $1-t$，检查广播和调用次数。
+- [x] 冻结 E6 参数及运行统计，优化器仅接收 DM 参数。只打开终点损失，使用非零常速度和偏离目标的比例，验证 DM 梯度有限且非零。更新后比较 CVM 权重及统计量。
 - [ ] 从 micro-batch 1 实测四步反传，目标 2。若 1 仍超限，先定位 KNN 中间张量和计算图峰值，需改变训练目标时重新确认。分别以普通和加权终点训练，对照同权重 $d=1$。重载组合权重验证只给含噪输入即可预测。
+
+预检使用 E0 初始化的双 VM 跑通 micro-batch 1、2，冻结的 64 项完全一致，组合权重单独加载后两例各输出 50,000 点。正式 E7 对照仍等待 E6 权重。
 
 ## 任务 9 · P7 求解器和推理性能 E8–E9
 

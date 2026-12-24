@@ -134,3 +134,7 @@ python run.py --task configs/task/train_vm_local.yaml --seed 123
 ### 双段速度场
 
 选择 E5 的权重后，在 `configs/model/cvm.yaml` 设定 `vm_checkpoint`、选中的 `normal_ratio`、`motion_ratio`，在 `configs/task/train_cvm.yaml` 选择相应的 transform。执行 `python run.py --task configs/task/train_cvm.yaml --seed 123`。`shared: false` 从同一权重加载两套独立网络，设为 true 复用第一套参数。`handoff_weight` 为中点误差权重，默认 10。`log_components` 将每批四个入口的速度损失和交接误差写入日志。每批 4 块，累积 4 批更新一次。对照实验需分别设置权重和快验输出目录。
+
+### 剩余距离估计
+
+设置 `configs/model/dm.yaml` 的 `cvm_checkpoint` 指向双 VM 的 E6 权重，选择与 E6 一致的数据变换。运行 `python run.py --task configs/task/train_dm.yaml --seed 123`。冻结速度网络，仅训练距离估计器，每批 2 块，累积 8 批。`endpoint_weight` 乘终点坐标误差，`endpoint_ratio` 为该误差的法向和切向权重比。`python run.py --task configs/task/predict_cvm_dm.yaml --seed 123` 使用 `experiments/dm/best.pkl` 对两例验证输入做独立推理。正式实验需要先完成对应父权重训练。
