@@ -1,0 +1,26 @@
+mode: train
+debug: False
+
+components:
+  data: screen
+  transform: vm_gaussian_sync
+  system: e2
+  model: vm
+
+loss:
+  loss: 1.0
+
+optimizer:
+  __target__: adam
+  lr: 0.00001
+
+trainer:
+  epochs: 2
+  accumulation_steps: 1
+  save_state: true
+  quick_every: 1
+normalize_prediction: true
+writer:
+  __target__: vm
+  save_dir: experiments/e2/quick
+  save_name: denoised

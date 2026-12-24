@@ -8,7 +8,7 @@ import numpy as np
 
 from .asset import Asset
 from .spec import ConfigSpec
-from .utils import random_euler_rotation, sample_vertex_groups
+from .utils import mesh_normals, random_euler_rotation, sample_vertex_groups
 
 @dataclass(frozen=True)
 class Augment(ConfigSpec):
@@ -28,6 +28,7 @@ class AugmentSample(Augment):
     num_samples: int # total number of vertices on the face to be sampled
     
     num_vertex_samples: int=0 # number of vertices to be chosen
+    normal_angle: Optional[float] = None
     
     @classmethod
     def parse(cls, **kwargs) -> 'AugmentSample':
@@ -37,13 +38,19 @@ class AugmentSample(Augment):
     def apply(self, asset: Asset, **kwargs):
         assert asset.vertices is not None
         assert asset.faces is not None
-        sampled_vertices, sampled_normals, sampled_vertex_groups, hidden_states = sample_vertex_groups(
+        vertex_normals = face_normals = None
+        if self.normal_angle is not None:
+            vertex_normals, face_normals = mesh_normals(asset.vertices, asset.faces, self.normal_angle)
+        sampled_vertices, sampled_normals, _, _ = sample_vertex_groups(
+            vertex_normals=vertex_normals,
+            face_normals=face_normals,
             vertices=asset.vertices,
             faces=asset.faces,
             num_samples=self.num_samples,
             num_vertex_samples=self.num_vertex_samples,
         )
         asset.sampled_vertices = sampled_vertices
+        asset.sampled_normals = sampled_normals
 
 @dataclass(frozen=True)
 class AugmentNormalizePC(Augment):
@@ -69,6 +76,7 @@ class AugmentAddNoise(Augment):
     noise_std_min: float
     
     noise_std_max: float
+    distribution: str = "starter"
     
     @classmethod
     def parse(cls, **kwargs) -> 'AugmentAddNoise':
@@ -79,7 +87,18 @@ class AugmentAddNoise(Augment):
         pc = asset.sampled_vertices
         assert pc is not None, "sampled_vertices is None, cannot apply AugmentAddNoise"
         noise_std = np.random.uniform(self.noise_std_min, self.noise_std_max)
-        noise = np.random.laplace(0, noise_std, size=pc.shape)
+        if self.distribution == 'starter':
+            noise = np.random.laplace(0, noise_std, size=pc.shape)
+        else:
+            # One uniform draw per coordinate keeps B and C on the same RNG stream.
+            from scipy.special import ndtri
+            u = np.random.random(pc.shape).clip(1e-15, 1 - 1e-15)
+            if self.distribution == 'gaussian':
+                noise = ndtri(u) * noise_std
+            elif self.distribution == 'laplace':
+                noise = -np.sign(u - .5) * np.log1p(-2 * abs(u - .5)) * noise_std / np.sqrt(2)
+            else:
+                raise ValueError(self.distribution)
         asset.sampled_vertices_noisy = pc + noise
 
 @dataclass(frozen=True)
@@ -96,6 +115,7 @@ class AugmentLinear(Augment):
     scale_p: float=0.0
     
     rotate_p: float=0.0
+    sync_samples: bool = False
     
     @classmethod
     def parse(cls, **kwargs) -> 'AugmentLinear':
@@ -119,7 +139,7 @@ class AugmentLinear(Augment):
             scale[2, 2] = np.random.uniform(self.scale[0], self.scale[1])
             scale[3, 3] = 1.0
             trans_vertex = scale @ trans_vertex
-        asset.transform(trans_vertex)
+        asset.transform(trans_vertex, self.sync_samples)
 
 @dataclass(frozen=True)
 class AugmentPatch(Augment):
@@ -129,6 +149,7 @@ class AugmentPatch(Augment):
     num_patches: int
     
     train_cvm_network: bool
+    shared_time: bool = False
     
     @classmethod
     def parse(cls, **kwargs) -> 'AugmentPatch':
@@ -154,7 +175,7 @@ class AugmentPatch(Augment):
         pat_B = pc[nn_idx]        # (P, M, 3)
 
         l1, l2 = 1e-8, 1.0
-        t = np.random.rand(self.num_patches, self.patch_size, 1)
+        t = np.random.rand(self.num_patches, 1 if self.shared_time else self.patch_size, 1)
         t = (l2 - l1) * t + l1
         
         pat_t = t * pat_B + (1 - t) * pat_A
@@ -172,6 +193,12 @@ class AugmentPatch(Augment):
         asset.meta['pc_noisy'] = pat_A
         asset.meta['pc_clean'] = pat_B
         asset.meta['pc_mix'] = pat_t
+        if self.shared_time:
+            asset.meta['t'] = t
+        if asset.sampled_normals is not None:
+            normal = asset.sampled_normals[nn_idx]
+            asset.meta['normal'] = normal
+            asset.meta['normal_valid'] = np.any(normal != 0, axis=-1, keepdims=True).astype(np.float32)
 
 def get_augments(*args) -> List[Augment]:
     MAP = {

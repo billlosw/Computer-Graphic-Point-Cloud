@@ -22,13 +22,23 @@ class Asset():
     
     meta: Optional[Dict]=None
     
-    def transform(self, trans: ndarray):
+    sampled_normals: Optional[ndarray] = None
+
+    def transform(self, trans: ndarray, sync_samples=False):
         """trans: 4x4 affine matrix"""
         def _apply(v: ndarray, trans: ndarray) -> ndarray:
             return np.matmul(v, trans[:3, :3].transpose()) + trans[:3, 3]
         
         if self.vertices is not None:
             self.vertices = _apply(self.vertices, trans)
+
+        if sync_samples:
+            self.sampled_vertices = _apply(self.sampled_vertices, trans)
+            self.sampled_vertices_noisy = _apply(self.sampled_vertices_noisy, trans)
+            if self.sampled_normals is not None:
+                from .utils import unit_vectors
+                # Row vectors use the transpose of the inverse-transpose map.
+                self.sampled_normals = unit_vectors(self.sampled_normals @ np.linalg.inv(trans[:3, :3]))
 
 class Exporter(): # a simple parser
     

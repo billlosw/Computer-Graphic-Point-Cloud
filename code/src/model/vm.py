@@ -134,6 +134,7 @@ class VelocityModule(ModelSpec):
             if not self.is_predict():
                 assert b.meta is not None
                 res.append({
+                    **{k: b.meta[k] for k in ('normal', 'normal_valid', 't') if k in b.meta},
                     "pc_noisy": b.meta['pc_noisy'], # (num_patches, patch_size, 3)
                     "pc_clean": b.meta['pc_clean'],
                     "pc_mix": b.meta['pc_mix'],

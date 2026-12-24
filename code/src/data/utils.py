@@ -283,3 +283,38 @@ def random_euler_rotation(
     mats4[:, :3, :3] = mats
     mats4[:, 3, 3] = 1.0
     return mats4
+
+
+def unit_vectors(vectors):
+    length = np.linalg.norm(vectors, axis=-1, keepdims=True)
+    return np.divide(vectors, length, out=np.zeros_like(vectors),
+                     where=np.isfinite(length) & (length > 1e-12))
+
+
+def mesh_normals(vertices, faces, angle):
+    """Return area-weighted vertex and flat face normals. Zero marks invalid."""
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    cross = np.cross(b - a, c - a)
+    normals = unit_vectors(cross)
+    valid = np.any(normals != 0, axis=1)
+    ids = faces[valid].ravel()
+    summed = np.zeros_like(vertices, dtype=np.float64)
+    np.add.at(summed, ids, np.repeat(cross[valid], 3, axis=0))
+    vertex = unit_vectors(summed)
+    # Group incident faces by vertex. Test all pairs, including disconnected fans.
+    order = np.argsort(ids)
+    degrees = np.bincount(ids, minlength=len(vertices))
+    start = np.cumsum(degrees) - degrees
+    incident = np.repeat(normals[valid], 3, axis=0)[order]
+    threshold = np.cos(np.deg2rad(angle))
+    for degree in np.unique(degrees[degrees > 1]):
+        group = np.flatnonzero(degrees == degree)
+        fan = incident[start[group, None] + np.arange(degree)]
+        sharp = np.zeros(len(group), dtype=bool)
+        for j in range(1, degree):
+            dots = np.einsum('bi,bji->bj', fan[:, j], fan[:, :j])
+            sharp |= (dots < threshold - 1e-6).any(axis=1)
+            if sharp.all():
+                break
+        vertex[group[sharp]] = 0
+    return vertex, normals

@@ -120,3 +120,9 @@ python run.py --task configs/task/train_vm_local.yaml --seed 123
 ### E0 与积分器
 
 `python run.py --task configs/task/predict_validation.yaml --seed 123` 使用第 30 轮 `experiments/e0_converge/checkpoint_29.pkl`。`configs/model/vm.yaml` 中 `solver` 支持 `euler`、`heun` 和 `midpoint`。`step_weights` 默认为四次等步长，显式指定时各段等时且总和为 1。`patch_batch_size` 指定并行 patch 数，默认沿用原分块大小。FPS 从首点开始，每块按含噪 KNN 中心平移，恢复中心后按归一化平方距离取最近块。平局保留先出现的块，未覆盖点保留输入位置。
+
+### 配对数据实验
+
+在 `code/` 执行 `python run.py --task configs/task/train_e1_b.yaml --seed 123`。替换为 `train_e1_c.yaml` 或 `train_e2.yaml` 运行等方差 Laplace 或同步增强对照。每组 2 轮，每轮 625 次更新后快验。实际筛选时将三份任务的 `load_ckpt` 都指向同一份自建随机初始权重，分别输出到 `experiments/e1_b`、`experiments/e1_c`、`experiments/e2`。
+
+`normal_angle` 以度为单位，超过阈值的顶点法向无效。`shared_time` 让整块共用插值时刻。`distribution` 选择 Gaussian 或 Laplace，两者使用实际标准差 0.020。`sync_samples` 同步变换点对和法向。B/C 共享随机数流，含噪邻域随噪声变化。
