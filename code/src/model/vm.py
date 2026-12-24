@@ -1,4 +1,5 @@
-from math import ceil
+from .solver import integrate
+from .patch import patch_based_denoise
 from typing import Dict, List
 
 import jittor as jt
@@ -72,24 +73,16 @@ class VelocityModule(ModelSpec):
         
         return loss
 
-    def denoise_langevin_dynamics(self, pcl_noisy, num_steps: int=4):
-        """
-        pcl_noisy: (B, N, 3)
-        """
-        B, N, d = pcl_noisy.shape
+    def velocity(self, points):
+        features = self.encoder(points)
+        return self.decoder(c=features.reshape(-1, features.shape[-1])).reshape(points.shape)
+
+    def denoise_langevin_dynamics(self, pcl_noisy, num_steps=4):
+        weights = self.model_config.get('step_weights') or [1 / num_steps] * num_steps
+        method = self.model_config.get('solver', 'euler')
         with jt.no_grad():
-            pcl_next = pcl_noisy.clone()
-            for it in range(num_steps):
-                feat = self.encoder(pcl_next)  # (B, N, F)
-                F_dim = feat.shape[2]
-                
-                pred_dir = self.decoder(
-                    c=feat.reshape(-1, F_dim)
-                ).reshape(B, N, d)
-                
-                pcl_next = pcl_next + (1.0 / num_steps) * pred_dir
-        return pcl_next, None
-    
+            return integrate(pcl_noisy, [self.velocity], 1., method, weights), None
+
     def training_step(self, batch: Dict) -> Dict:
         patch_size = batch['pc_noisy'].shape[-2]
         pc_noisy = batch['pc_noisy'].reshape(-1, patch_size, 3)
@@ -127,7 +120,7 @@ class VelocityModule(ModelSpec):
                     pcl_noisy=pc_next,
                     patch_size=1000,
                     seed_k=6,
-                    seed_k_alpha=1,
+                    patch_batch_size=self.model_config.get('patch_batch_size'),
                 )
             if normalize:
                 pc_next = pc_next * radius + center
@@ -153,107 +146,3 @@ class VelocityModule(ModelSpec):
                     d["pc_clean"] = b.sampled_vertices
                 res.append(d)
         return res
-
-def farthest_point_sampling(pcls, num_pnts):
-    """
-    pcls: (B, N, 3)
-    return:
-        sampled: (B, num_pnts, 3)
-        indices: (B, num_pnts)
-    """
-    B, N, _ = pcls.shape
-    sampled = []
-    indices = []
-    for b in range(B):
-        pts = pcls[b]  # (N, 3)
-        selected = []
-        dist = jt.ones((N,)) * 1e10
-        farthest = 0
-        for i in range(num_pnts):
-            selected.append(farthest)
-            centroid = pts[farthest]  # (3,)
-            d = ((pts - centroid) ** 2).sum(dim=1)
-            dist = jt.minimum(dist, d)
-            farthest, _ = jt.argmax(dist, dim=-1)
-            farthest = farthest.item()
-        idx = jt.array(selected).int32()
-        sampled.append(pts[idx][None, ...])
-        indices.append(idx[None, ...])
-    sampled = jt.concat(sampled, dim=0)
-    indices = jt.concat(indices, dim=0)
-    return sampled, indices
-
-def knn_points(x, y, k):
-    """
-    x: (B, P, 3)
-    y: (B, N, 3)
-    return:
-        dist: (B, P, k)
-        idx:  (B, P, k)
-        nn:   (B, P, k, 3)
-    """
-    dist = ((x.unsqueeze(2) - y.unsqueeze(1)) ** 2).sum(-1)
-    dist_k, idx = jt.topk(dist, k=k, dim=-1, largest=False)
-    B = x.shape[0]
-    nn = []
-    for b in range(B):
-        nn.append(y[b][idx[b]])
-    nn = jt.stack(nn, dim=0)
-    return dist_k, idx, nn
-
-def patch_based_denoise(model: VelocityModule, pcl_noisy, patch_size=1000, seed_k=6, seed_k_alpha=1) -> jt.Var:
-    """
-    pcl_noisy: (N, 3)
-    """
-    assert len(pcl_noisy.shape) == 2
-    
-    N, d = pcl_noisy.shape
-    num_patches = int(seed_k * N / patch_size)
-    pcl_noisy = pcl_noisy.unsqueeze(0)  # (1, N, 3)
-    
-    seed_pnts, seed_idx = farthest_point_sampling(pcl_noisy, num_patches)
-    patch_dists, point_idxs, patches = knn_points(seed_pnts, pcl_noisy, patch_size)
-    
-    from ..data.asset import Exporter
-    pts = patches[0].reshape(-1, 3).detach().numpy()
-    
-    patches = patches[0]              # (P, M, 3)
-    patch_dists = patch_dists[0]      # (P, M)
-    point_idxs = point_idxs[0]        # (P, M)
-    
-    seed_expand = seed_pnts.squeeze().unsqueeze(1).broadcast(patches.shape)
-    patches = patches - seed_expand
-    
-    patch_dists = patch_dists / (patch_dists[:, -1:].broadcast(patch_dists.shape) + 1e-8)
-    
-    all_dists = jt.ones((num_patches, N)) * 1e10
-    
-    for i in range(num_patches):
-        all_dists[i][point_idxs[i]] = patch_dists[i]
-        
-    weights = jt.exp(-all_dists)
-    best_weights_idx, _ = jt.argmax(weights, dim=0)
-    patches_denoised = []
-    
-    i = 0
-    patch_step = int(ceil(N / (seed_k_alpha * patch_size)))
-    assert patch_step > 0
-    while i < num_patches:
-        curr = patches[i:i+patch_step]
-        try:
-            out, _ = model.denoise_langevin_dynamics(curr)
-        except Exception as e:
-            print("Denoise error:", e)
-            return None
-        patches_denoised.append(out)
-        i += patch_step
-    
-    patches_denoised = jt.concat(patches_denoised, dim=0)
-    patches_denoised = patches_denoised + seed_expand
-    pcl_out = []
-    for pidx in range(N):
-        patch_id = best_weights_idx[pidx].item()
-        mask = (point_idxs[patch_id] == pidx)
-        pcl_out.append(patches_denoised[patch_id][mask])
-    pcl_out = jt.concat(pcl_out, dim=0)
-    return pcl_out

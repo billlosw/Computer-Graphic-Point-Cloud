@@ -116,3 +116,7 @@ python run.py --task configs/task/train_vm_local.yaml --seed 123
 `experiments/e0/checkpoint_0.pkl` 对应第 1 轮。`quick/epoch_010/metrics.json` 记录第 10 轮逐模型指标，`best.pkl` 按快验平均分选择。重跑实验时，在 `configs/system/vm_local.yaml` 和任务的 `writer.save_dir` 中指定新的输出目录。
 
 `trainer.accumulation_steps` 默认为 1。每组按实际 batch 大小加权，尾组单独更新。拆分 batch 会影响 BatchNorm 和 Dropout，E0 使用完整 batch。`trainer.save_state` 默认关闭，开启后每轮原子替换 `training_state.pkl`。将 `trainer.resume_from` 指向该文件可恢复模型、Adam、采样游标和随机状态，`epochs` 仍表示总轮数。`load_ckpt` 只加载模型。跨进程恢复尚未达到逐参数一致，正式长训从共同初始状态开始。
+
+### E0 与积分器
+
+`python run.py --task configs/task/predict_validation.yaml --seed 123` 使用第 30 轮 `experiments/e0_converge/checkpoint_29.pkl`。`configs/model/vm.yaml` 中 `solver` 支持 `euler`、`heun` 和 `midpoint`。`step_weights` 默认为四次等步长，显式指定时各段等时且总和为 1。`patch_batch_size` 指定并行 patch 数，默认沿用原分块大小。FPS 从首点开始，每块按含噪 KNN 中心平移，恢复中心后按归一化平方距离取最近块。平局保留先出现的块，未覆盖点保留输入位置。

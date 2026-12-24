@@ -62,10 +62,12 @@ E0 追加训练至第 40 轮早停。第 30 轮快验 30.5296，固定 `experime
 
 涉及 `src/model/vm.py`、新文件 `src/model/solver.py` 和 `src/model/patch.py`、`configs/model/vm.yaml`。保留 `denoise_langevin_dynamics` 的原返回形式和旧配置默认值。
 
-- [ ] 记录原函数四步更新及 `patch_based_denoise` 的中心、邻域和最终选择。用常速度、零速度和线性场建立数值参照。对 $v(x)=x$、$x_0=1$、$h=1$，Euler 应为 2，Heun 和 Midpoint 应为 2.5。
-- [ ] 在 `vm.py` 提供 `velocity(points) → jt.Var[B,M,3]`。在 `solver.py` 定义 `integrate(points, fields, distance, method, weights) → jt.Var[B,M,3]`，`fields` 按段排列，`distance` 为可广播的 `[B,1,1]`。校验权重和为 1、分段时间相等。梯度开关由调用方控制。检查 NFE 和每段调用次序。
-- [ ] 将 FPS、KNN、`patch_based_denoise` 移入 `patch.py`，沿用已有参数，增加 `patch_batch_size` 控制并行块数。对固定索引逐点比对重构前后结果，检查尾批、平局、重叠及未覆盖点。零速度在非零中心和非单位尺度下应恢复原坐标，FP32 单位球最大绝对差目标 $10^{-5}$。
-- [ ] 用 E0 原权重跑 `python run.py --task configs/task/predict_vm.yaml --seed 123` 的小样本版本。通过整云一致性检查后再启用其他积分策略。
+- [x] 记录原函数四步更新及 `patch_based_denoise` 的中心、邻域和最终选择。用常速度、零速度和线性场建立数值参照。对 $v(x)=x$、$x_0=1$、$h=1$，Euler 应为 2，Heun 和 Midpoint 应为 2.5。
+- [x] 在 `vm.py` 提供 `velocity(points) → jt.Var[B,M,3]`。在 `solver.py` 定义 `integrate(points, fields, distance, method, weights) → jt.Var[B,M,3]`，`fields` 按段排列，`distance` 为可广播的 `[B,1,1]`。校验权重和为 1、分段时间相等。梯度开关由调用方控制。检查 NFE 和每段调用次序。
+- [x] 将 FPS、KNN、`patch_based_denoise` 移入 `patch.py`，沿用已有参数，增加 `patch_batch_size` 控制并行块数。对固定索引逐点比对重构前后结果，检查尾批、平局、重叠及未覆盖点。零速度在非零中心和非单位尺度下应恢复原坐标，FP32 单位球最大绝对差目标 $10^{-5}$。
+- [x] 用 E0 原权重跑 `python run.py --task configs/task/predict_vm.yaml --seed 123` 的小样本版本。通过整云一致性检查后再启用其他积分策略。
+
+固定 FPS 和网络输出后，50,000 点重放最大差为 0。独立 GPU 前向超过目标容差，原版自身重跑最大差 0.000259，保留此限制。
 
 ## 任务 5 · P3 构造 B、C 和同步增强
 
