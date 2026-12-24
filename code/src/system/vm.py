@@ -77,9 +77,9 @@ class VMSystem(DummySystem):
 
         rows = []
         geometry = {}
-        for data in self.dataset_module.predict_datapath.values():
-            for key in data.filepaths:
-                source = Path(data.input_dataset_dir) / key
+        for dataset in self.dataset_module.predict_datapath.values():
+            for key in dataset.filepaths:
+                source = Path(dataset.input_dataset_dir) / key
                 prediction = folder / source / f'{self.writer.save_name}.npy'
                 mesh = Path('dataset_train') / key / 'models/model_normalized.obj'
                 row = evaluate_single((key, str(prediction), str(source / 'clean.npy'),
