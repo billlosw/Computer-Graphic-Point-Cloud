@@ -1,0 +1,28 @@
+mode: train
+debug: False
+
+components:
+  data: train_local
+  transform: predict
+  system: vm_local
+  model: vm
+
+loss:
+  loss: 1.0
+
+optimizer:
+  __target__: adam
+  lr: 0.00001
+
+trainer:
+  epochs: 20
+  accumulation_steps: 1
+  save_state: true
+  quick_every: 5
+  patience: 2
+  min_delta: 0.5
+normalize_prediction: true
+writer:
+  __target__: vm
+  save_dir: experiments/e0/quick
+  save_name: denoised

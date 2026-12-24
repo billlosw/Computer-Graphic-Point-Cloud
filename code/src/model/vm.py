@@ -114,6 +114,13 @@ class VelocityModule(ModelSpec):
         res = []
         for i, pc_noisy in enumerate(pc_noisy_batch):
             pc_next = pc_noisy
+            normalize = self.transform_config.get('normalize_prediction', False)
+            if normalize:
+                # 只使用含噪整云的包围盒与半径。局部 patch 平移在此之后执行。
+                center = (pc_noisy.max(dim=0) + pc_noisy.min(dim=0)) * 0.5
+                centered = pc_noisy - center
+                radius = jt.maximum((centered ** 2).sum(dim=-1).max().sqrt(), 1e-12)
+                pc_next = centered / radius
             for it in range(num_steps):
                 pc_next = patch_based_denoise(
                     model=self,
@@ -122,6 +129,8 @@ class VelocityModule(ModelSpec):
                     seed_k=6,
                     seed_k_alpha=1,
                 )
+            if normalize:
+                pc_next = pc_next * radius + center
             pc_denoised = pc_next.detach().numpy()
             res.append({"pc_denoised": pc_denoised})
         return res

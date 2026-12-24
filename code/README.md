@@ -94,13 +94,25 @@ python run.py --task configs/task/debug.yaml --seed 123
 
 从 `code/` 执行。`prepare_validation.py` 读取 `datalist/validate.txt` 的 100 个网格，每个网格按面面积采样 50,000 点。`validation/geometry/` 保存同序面法向、有效掩码、中心和半径。`gaussian` 和 `laplace` 各自复用同一份标准化噪声，目录名表示单位球下每坐标的标准差。`clean.npy` 和 `noisy.npy` 均采用原网格坐标。`full.txt` 包含全部模型，`quick.txt` 每类 5 个，`smoke.txt` 每类 1 个。
 
-`predict_validation.yaml` 默认读取本机两例训练生成的 `experiments/p1/checkpoint_0.pkl`。可将 `load_ckpt` 改为已有 VM 权重，并为每次运行指定独立的 `writer.save_dir`。空变换直接读取 NPY，冒烟任务仅检查原坐标下的读写和推理。评测时 `--manifest` 指定样本范围，缺少任一文件或指标无效时退出。
+`predict_validation.yaml` 默认读取本机两例训练生成的 `experiments/p1/checkpoint_0.pkl`。可将 `load_ckpt` 改为已有 VM 权重，并为每次运行指定独立的 `writer.save_dir`。空变换直接读取 NPY。验证任务启用 `normalize_prediction: true`，用含噪输入的包围盒中心和最大半径映射到单位球，合并 patch 后恢复输入坐标。测试任务默认关闭这项变换。评测时 `--manifest` 指定样本范围，缺少任一文件或指标无效时退出。
 
 ```bash
 python prepare_validation.py --seed 123
 python run.py --task configs/task/predict_validation.yaml --seed 123
 base=validation/gaussian/0.010
 python evaluate.py --manifest validation/smoke.txt \
-  --pred_dir experiments/p1/validation/$base --gt_dir "$base" \
+  --pred_dir experiments/p3/normalized/$base --gt_dir "$base" \
   --noisy_dir "$base" --mesh_dir ./dataset_train --workers 2
 ```
+
+### E0 本机训练与快验
+
+先生成固定验证集，再从 `code/` 运行。`train_vm_local.yaml` 使用 `predict.yaml` 中与 VM 相同的训练增强和空推理变换。默认训练 20 轮，每轮取 5,000 个 patch，batch 16，4 个 worker。`trainer.quick_every: 5` 表示每 5 轮和末轮用 `validation/quick.txt` 的 10 例 Gaussian 0.010 做整云快验。默认值 0 关闭快验。`patience: 2` 和 `min_delta: 0.5` 表示连续两次快验较此前最佳分数提升不足 0.5 分就停止，默认 `patience: 0` 关闭早停。
+
+```bash
+python run.py --task configs/task/train_vm_local.yaml --seed 123
+```
+
+`experiments/e0/checkpoint_0.pkl` 对应第 1 轮。`quick/epoch_010/metrics.json` 记录第 10 轮逐模型指标，`best.pkl` 按快验平均分选择。重跑实验时，在 `configs/system/vm_local.yaml` 和任务的 `writer.save_dir` 中指定新的输出目录。
+
+`trainer.accumulation_steps` 默认为 1。每组按实际 batch 大小加权，尾组单独更新。拆分 batch 会影响 BatchNorm 和 Dropout，E0 使用完整 batch。`trainer.save_state` 默认关闭，开启后每轮原子替换 `training_state.pkl`。将 `trainer.resume_from` 指向该文件可恢复模型、Adam、采样游标和随机状态，`epochs` 仍表示总轮数。`load_ckpt` 只加载模型。跨进程恢复尚未达到逐参数一致，正式长训从共同初始状态开始。

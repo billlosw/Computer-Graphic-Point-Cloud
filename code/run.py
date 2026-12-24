@@ -76,6 +76,8 @@ if __name__ == "__main__":
     
     # get transform
     transform_config = load('transform', os.path.join('configs/transform', components['transform']))
+    if 'normalize_prediction' in task:
+        transform_config['normalize_prediction'] = task['normalize_prediction']
 
     # get model
     model_config = components.get('model', None)

@@ -1,4 +1,7 @@
 from typing import List, Dict, Optional
+from pathlib import Path
+import json
+import jittor as jt
 
 import numpy as np
 import os
@@ -56,4 +59,38 @@ class VMSystem(DummySystem):
             ckpt_save_name=ckpt_save_name,
         )
     
-    # override functions in dummy system if you want to implement training/validation/prediction logic
+    def quick_validate(self, epoch):
+        from evaluate import HAS_PCU, evaluate_single
+
+        if not HAS_PCU:
+            raise RuntimeError('Quick validation requires point-cloud-utils')
+        base = self.writer.save_dir
+        folder = Path(base) / f'epoch_{epoch + 1:03d}'
+        self.writer.save_dir = str(folder)
+        try:
+            with jt.no_grad():
+                self.predict()
+        finally:
+            self.model.set_predict(False)
+            self.writer.save_dir = base
+
+        rows = []
+        for data in self.dataset_module.predict_datapath.values():
+            for key in data.filepaths:
+                source = Path(data.input_dataset_dir) / key
+                prediction = folder / source / f'{self.writer.save_name}.npy'
+                mesh = Path('dataset_train') / key / 'models/model_normalized.obj'
+                row = evaluate_single((key, str(prediction), str(source / 'clean.npy'),
+                                       str(source / 'noisy.npy'), str(mesh)))
+                if any(v is None or not np.isfinite(v) for v in row[1:]):
+                    raise ValueError(f'Invalid validation metrics for {key}')
+                rows.append(row)
+        if not rows or len({r[0] for r in rows}) != len(rows):
+            raise ValueError('Empty validation set or duplicate keys')
+        score = float(np.mean([(r[3] + r[6]) / 2 for r in rows]))
+        metrics = {'epoch': epoch + 1, 'updates': self.updates, 'score': score,
+                   'columns': ['key', 'cd', 'cd_noisy', 'cd_score', 'p2s', 'p2s_noisy', 'p2s_score'],
+                   'samples': rows}
+        (folder / 'metrics.json').write_text(json.dumps(metrics, indent=2, default=float))
+        print(f'quick epoch={epoch + 1} score={score:.4f}', flush=True)
+        return score
