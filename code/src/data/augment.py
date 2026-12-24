@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from .asset import Asset
+from .normal_cache import cached_normals
 from .spec import ConfigSpec
 from .utils import mesh_normals, random_euler_rotation, sample_vertex_groups
 
@@ -29,6 +30,7 @@ class AugmentSample(Augment):
     
     num_vertex_samples: int=0 # number of vertices to be chosen
     normal_angle: Optional[float] = None
+    normal_cache: Optional[str] = None
     
     @classmethod
     def parse(cls, **kwargs) -> 'AugmentSample':
@@ -40,7 +42,11 @@ class AugmentSample(Augment):
         assert asset.faces is not None
         vertex_normals = face_normals = None
         if self.normal_angle is not None:
-            vertex_normals, face_normals = mesh_normals(asset.vertices, asset.faces, self.normal_angle)
+            if self.normal_cache:
+                vertex_normals, face_normals = cached_normals(
+                    asset.vertices, asset.faces, self.normal_angle, self.normal_cache)
+            else:
+                vertex_normals, face_normals = mesh_normals(asset.vertices, asset.faces, self.normal_angle)
         sampled_vertices, sampled_normals, _, _ = sample_vertex_groups(
             vertex_normals=vertex_normals,
             face_normals=face_normals,

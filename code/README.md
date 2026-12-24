@@ -127,6 +127,12 @@ python run.py --task configs/task/train_vm_local.yaml --seed 123
 
 `normal_angle` 以度为单位，超过阈值的顶点法向无效。`shared_time` 让整块共用插值时刻。`distribution` 选择 Gaussian 或 Laplace，两者使用实际标准差 0.020。`sync_samples` 同步变换点对和法向。B/C 共享随机数流，含噪邻域随噪声变化。
 
+### 训练网格法向缓存
+
+在 WSL 的 `code/` 下执行 `python prepare_normals.py --workers 3`，按 `datalist/train.txt` 预计算静态法向。默认读取 `configs/transform/vm_gaussian.yaml`，可用 `--transform` 指定其他配置。B、C 和同步增强组共用 `sample.normal_cache` 指定的 `experiments/normal_cache/`。省略 `normal_cache` 即可关闭缓存。
+
+缓存键包括解析后的顶点、面索引、法向角度阈值和算法版本。修改法向算法时同步更新 `src/data/normal_cache.py` 的版本。零向量保留无效标记。缺失或损坏的条目在采样时重建，多进程通过原子替换发布完整文件。预计算中断后可重复执行同一命令。每次训练仍按原流程读取 OBJ，执行随机采样、加噪、增强与邻域查询。
+
 ### 几何加权 VM
 
 `python run.py --task configs/task/train_vm_geo.yaml --seed 123` 在 B 的数据上测试 `normal_ratio: 2`。该值为法向与切向误差权重比，`motion_ratio` 为切向速度正则与切向误差权重比。设为 1 和 0 可复现普通 MSE。快验 `metrics.json` 中 `geometry` 使用固定点序和干净点云的单位球尺度，分别记录法向误差平方均值、切向误差平方均值、切向位移平方均值与有效法向比例。

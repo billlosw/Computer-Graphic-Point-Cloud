@@ -3,6 +3,7 @@ train_transform: &paired
     - __target__: sample
       num_samples: 32768
       normal_angle: 45
+      normal_cache: experiments/normal_cache
       num_vertex_samples: 1024
 
     - __target__: normalize_pc
